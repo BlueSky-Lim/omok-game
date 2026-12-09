@@ -152,6 +152,21 @@
   .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
   @media (max-width:440px){ .subj .go{padding:9px 13px} }
+  /* 가로 화면: 문제는 왼쪽, 보기는 오른쪽 */
+  @media (orientation:landscape) and (max-height:900px){
+    body{padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
+    .screen{width:min(96vw,1100px)}
+    #stage{display:grid;grid-template-columns:1.2fr 1fr;column-gap:22px;align-items:center;margin:auto 0;padding-bottom:0}
+    #stage > .card{grid-row:1 / span 3}
+    #stage > .opts{margin-top:0}
+    #stage > .opts.n3{grid-template-columns:1fr}
+    .lbar{margin-bottom:6px} .pbar{margin-bottom:10px}
+    .bigemo{font-size:min(22vh,150px)} .word{font-size:min(10vh,72px)} .mic{width:min(16vh,110px);font-size:min(8vh,54px);margin-top:8px}
+    .tracewrap{aspect-ratio:1.7}
+    .subjects{display:grid;grid-template-columns:repeat(3,1fr)}
+    .subj{flex-direction:column;text-align:center}
+    .subj .dots{justify-content:center;flex-wrap:wrap}
+  }
 </style>
 </head>
 <body>
@@ -285,32 +300,64 @@
 
   // ---------- 말하기 (음성 인식) ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  function hear(lang){
+  // 듣기: 말하는 도중(중간 결과)에도 맞으면 바로 통과해요
+  function hear(lang, target, onStart){
     return new Promise(res=>{
       if(!SR) return res(null);
-      let r, finished=false;
-      const end = v => { if(!finished){ finished=true; res(v); } };
+      let r, finished=false, heard=[], best={score:0, text:''};
+      const end = v => { if(finished) return; finished=true; try{ r.abort(); }catch(e){} res(v); };
       try{
-        r = new SR(); r.lang = lang; r.interimResults = false; r.maxAlternatives = 5; r.continuous = false;
-        r.onresult = e => end([...e.results[0]].map(a=>a.transcript));
-        r.onerror = e => end(e.error==='not-allowed' || e.error==='service-not-allowed' ? null : []);
-        r.onend = () => end([]);
+        r = new SR(); r.lang = lang; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+        r.onstart = () => onStart && onStart();
+        r.onresult = e => {
+          for(let i=0;i<e.results.length;i++) for(let j=0;j<e.results[i].length;j++){
+            const t = e.results[i][j].transcript; if(!t) continue;
+            heard.push(t);
+            const sc = similar([t], target, lang);
+            if(sc > best.score) best = {score:sc, text:t};
+          }
+          if(best.score >= PASS) end(best);           // 맞으면 바로 끝
+        };
+        r.onerror = e => end(e.error==='not-allowed' || e.error==='service-not-allowed' ? null : best);
+        r.onend = () => end(best);
         r.start();
-        setTimeout(()=>{ try{ r.stop(); }catch(e){} }, 6000);
-        setTimeout(()=>{ try{ r.abort(); }catch(e){} end([]); }, 7500);   // 응답이 없어도 멈추지 않게
+        setTimeout(()=>{ try{ r.stop(); }catch(e){} }, 7000);
+        setTimeout(()=> end(best), 8500);              // 응답이 없어도 멈추지 않게
       }catch(e){ end(null); }
     });
   }
-  const norm = s => s.toLowerCase().replace(/[^a-z가-힣0-9]/g,'');
+  const PASS = 0.6;
+  const normEn = s => s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+  // 한글은 자음·모음으로 나눠서 비교해요 (예: 곰 → ㄱㅗㅁ) - 비슷한 발음을 너그럽게 받아 줘요
+  const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', JUNG='ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', JONG=' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
+  function jamo(str){ let o=''; for(const ch of str){ const c=ch.charCodeAt(0);
+      if(c>=0xAC00 && c<=0xD7A3){ const i=c-0xAC00; o+=CHO[Math.floor(i/588)]+JUNG[Math.floor(i%588/28)]+(i%28?JONG[i%28]:''); }
+      else if(/[가-힣a-z0-9ㄱ-ㅣ ]/i.test(ch)) o+=ch; }
+    return o; }
+  const normKo = s => jamo(s.replace(/[^가-힣ㄱ-ㅣ0-9 ]/g,' ').replace(/\s+/g,' ').trim());
   function lev(a,b){ const m=a.length,n=b.length; if(!m||!n) return Math.max(m,n);
     let p=Array.from({length:n+1},(_,i)=>i);
     for(let i=1;i<=m;i++){ const c=[i]; for(let j=1;j<=n;j++) c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=c; }
     return p[n]; }
-  function similar(alts, target){
-    const t = norm(target); let best = 0;
-    for(const a of alts){ const s = norm(a); if(!s) continue;
-      if(s.includes(t) || t.includes(s) && s.length >= t.length*.6) return 1;
-      best = Math.max(best, 1 - lev(s,t)/Math.max(s.length,t.length)); }
+  const sim = (a,b) => (!a.length && !b.length) ? 1 : 1 - lev(a,b)/Math.max(a.length,b.length);
+  function similar(alts, target, lang='en-US'){
+    const ko = lang.startsWith('ko'), N = ko ? normKo : normEn;
+    const t = N(target), tw = t.split(' ').filter(Boolean), tj = t.replace(/ /g,'');
+    let best = 0;
+    for(const a of alts){
+      const s = N(a), sj = s.replace(/ /g,''); if(!sj) continue;
+      if(sj.includes(tj)) return 1;
+      best = Math.max(best, sim(sj, tj));                     // 전체 비교 (띄어쓰기 무시)
+      // 낱말별로: 목표 낱말이 들은 말 안에 비슷하게 있는지
+      const sw = s.split(' ').filter(Boolean);
+      if(tw.length > 1){
+        let hit = 0;
+        for(const w of tw){ if(sw.some(x => sim(x,w) >= (w.length<=3?0.5:0.6)) || sj.includes(w)) hit++; }
+        best = Math.max(best, hit/tw.length);
+      } else if(sw.length > 1){
+        best = Math.max(best, ...sw.map(x=>sim(x,tj)));       // "음 apple" 처럼 다른 말이 섞여도
+      }
+    }
     return best;
   }
 
@@ -457,7 +504,7 @@
     const lw = Math.max(14, fontPx*0.11);
     d.lineCap='round'; d.lineJoin='round'; d.lineWidth=lw; d.strokeStyle = L[K].dark;
     let drawing=false, last=null;
-    const pos = e => { const r=cd.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; };
+    const pos = e => { const r=cd.getBoundingClientRect(), k=W/r.width; return {x:(e.clientX-r.left)*k, y:(e.clientY-r.top)*k}; };   // 화면이 줄어 있어도 정확하게
     cd.onpointerdown = e => { if(done) return; drawing=true; last=pos(e); try{cd.setPointerCapture(e.pointerId);}catch(_){}
       d.beginPath(); d.arc(last.x,last.y,lw/2,0,7); d.fillStyle=L[K].dark; d.fill(); e.preventDefault(); };
     cd.onpointermove = e => { if(!drawing) return; const p=pos(e); d.beginPath(); d.moveTo(last.x,last.y); d.lineTo(p.x,p.y); d.stroke();
@@ -514,20 +561,22 @@
     $('mic').onclick = async () => {
       if(busy) return;
       if(!SR){ selfCheck(); return; }
-      busy = true; speechSynthesis && speechSynthesis.cancel();
-      $('mic').classList.add('on'); $('heard').textContent = '듣고 있어요… 크게 말해 봐요! 👂';
-      const alts = await hear(lg);
+      busy = true;
+      try{ speechSynthesis.cancel(); }catch(e){} try{ clipSrc && clipSrc.stop(); }catch(e){}
+      $('mic').classList.add('on'); $('heard').textContent = '잠깐만요… 🎤';
+      const res = await hear(lg, s.word, () => { $('heard').innerHTML = '<b style="color:#e5484d">지금 말해요! 🗣️</b>'; });
       $('mic').classList.remove('on'); busy = false; tries++;
-      if(alts === null){ selfCheck('마이크를 쓸 수 없어서 엄마 아빠가 들어 줄게요!'); return; }
-      const said = alts[0] || '';
-      const sc = alts.length ? similar(alts, s.word) : 0;
-      if(sc >= 0.6){
-        sRight(); fb('🌟'); $('heard').innerHTML = `“${said}” ${praise()} 발음 최고! 👏`;
+      try{ audioCtx(); }catch(e){}
+      if(res === null){ selfCheck('마이크를 쓸 수 없어서 엄마 아빠가 들어 줄게요!'); return; }
+      if(res.score >= PASS){
+        sRight(); fb('🌟'); $('heard').innerHTML = `“${res.text}” ${praise()} 👏`;
         setTimeout(nextStep, 1500);
       } else {
-        $('heard').innerHTML = said ? `“${said}”(이)라고 들렸어요. 🔊 듣고 한 번 더!` : '잘 안 들렸어요. 조금 더 크게 말해 볼까?';
         sWrong();
-        if(tries >= 1) $('bNext').classList.add('show');
+        $('heard').innerHTML = (res.text ? `“${res.text}”(이)라고 들렸어요. ` : '잘 안 들렸어요. ') +
+          (tries >= 2 ? '그래도 잘했어요! 엄마 아빠가 들어 줄래요?' : '🔊 듣고 한 번 더 해 볼까?');
+        $('bNext').textContent = '👍 잘 말했어요! 다음 ▶';
+        $('bNext').classList.add('show');
       }
     };
     function selfCheck(msg){
@@ -581,6 +630,31 @@
 
   window.__study = { begin, get steps(){return steps}, get si(){return si}, nextStep, P };
   drawHome();
+})();
+</script>
+<script>
+// 화면에 다 안 들어오면 넘친 만큼 자동으로 줄여요 (가로 화면·작은 화면)
+(function(){
+  let t=null;
+  window.fitScreen = function(){
+    const el = document.querySelector('.screen.show') || document.querySelector('.fitbox');
+    if(!el) return;
+    el.style.zoom = 1;
+    requestAnimationFrame(()=>{
+      const over = document.documentElement.scrollHeight - window.innerHeight;
+      if(over > 0){
+        const h = el.getBoundingClientRect().height;
+        el.style.zoom = Math.max(0.5, (h - over - 6) / h);
+      }
+    });
+  };
+  const later = () => { clearTimeout(t); t = setTimeout(window.fitScreen, 60); };
+  window.addEventListener('resize', later);
+  window.addEventListener('orientationchange', () => setTimeout(window.fitScreen, 350));
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+  window.addEventListener('load', later);
+  // 화면 내용이 바뀌면 다시 맞춰요
+  new MutationObserver(later).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
 })();
 </script>
 </body>

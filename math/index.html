@@ -122,6 +122,14 @@
     .card{padding:14px 16px} .it{font-size:clamp(22px,4.4vw,32px)}
     .ans{font-size:clamp(34px,8vw,60px);padding:6px 0} .answers{margin-top:14px} .prog{margin-bottom:10px}
   }
+  @media (orientation:landscape) and (max-height:900px){
+    .stages{grid-template-columns:repeat(3,1fr)}
+    .screen{width:min(96vw,1100px)}
+    #scPlay{display:grid;grid-template-columns:1.2fr 1fr;column-gap:22px;align-content:center}
+    #scPlay > .topbar, #scPlay > .prog{grid-column:1 / -1}
+    #scPlay > .card{grid-row:3 / span 2}
+    #scPlay > .answers{margin-top:0}
+  }
 </style>
 </head>
 <body>
@@ -377,6 +385,31 @@ const DATA = [{"name": "그림 보고 더하기", "icon": "🍎", "probs": [{"q"
 
   window.__math = { DATA, hintFor:(i,j)=>{ const ps=probs, s=si; probs=DATA[i].probs; si=i; const r=hintFor(DATA[i].probs[j]); probs=ps; si=s; return r; }, start };
   drawMenu();
+})();
+</script>
+<script>
+// 화면에 다 안 들어오면 넘친 만큼 자동으로 줄여요 (가로 화면·작은 화면)
+(function(){
+  let t=null;
+  window.fitScreen = function(){
+    const el = document.querySelector('.screen.show') || document.querySelector('.fitbox');
+    if(!el) return;
+    el.style.zoom = 1;
+    requestAnimationFrame(()=>{
+      const over = document.documentElement.scrollHeight - window.innerHeight;
+      if(over > 0){
+        const h = el.getBoundingClientRect().height;
+        el.style.zoom = Math.max(0.5, (h - over - 6) / h);
+      }
+    });
+  };
+  const later = () => { clearTimeout(t); t = setTimeout(window.fitScreen, 60); };
+  window.addEventListener('resize', later);
+  window.addEventListener('orientationchange', () => setTimeout(window.fitScreen, 350));
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+  window.addEventListener('load', later);
+  // 화면 내용이 바뀌면 다시 맞춰요
+  new MutationObserver(later).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
 })();
 </script>
 </body>
