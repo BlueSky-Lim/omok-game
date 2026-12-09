@@ -76,6 +76,12 @@
   .kind{display:inline-block;background:var(--c);border-radius:99px;padding:3px 14px;font-size:clamp(14px,2.8vw,19px);margin-bottom:8px}
   .q{font-size:clamp(26px,5.6vw,44px);line-height:1.3;margin:6px 0 10px;word-break:keep-all}
   .q.math{font-size:clamp(44px,11vw,90px);letter-spacing:2px}
+  .q.story{font-size:clamp(21px,4.4vw,32px);line-height:1.5;text-align:left;margin:6px 4px 8px}
+  .q.readw{font-size:clamp(52px,13vw,104px);letter-spacing:4px}
+  .q .qq{margin-top:10px;color:#f27a9b}
+  .q .box{display:inline-block;min-width:1.1em;border:5px dashed var(--cd);border-radius:16px;color:var(--cd);line-height:1.05;padding:0 .1em}
+  .hintbox .pics{margin:6px 0 0} .hintbox .it{font-size:clamp(20px,3.8vw,30px)} .hintbox .sign{font-size:clamp(22px,4vw,32px)}
+  .it.empty{display:inline-block;width:1.05em;height:1.05em;border:3px dashed #e4c27a;border-radius:50%}
   .tools{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
   .pics{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 14px;margin:8px 0}
   .grp{display:grid;grid-template-columns:repeat(5,auto);gap:2px 6px;padding:8px 10px;border-radius:18px;background:#fff8e6}
@@ -87,7 +93,8 @@
   .it.gone::after{content:'';position:absolute;left:-8%;right:-8%;top:50%;height:5px;background:#e5484d;border-radius:4px;transform:rotate(-35deg)}
   .sign{font-size:clamp(30px,6vw,48px);color:#f27a9b}
   .opts{display:grid;gap:clamp(12px,2.6vw,20px);margin-top:clamp(14px,2.6vh,24px)}
-  .opts.n2{grid-template-columns:repeat(2,1fr)} .opts.n3{grid-template-columns:repeat(3,1fr)}
+  .opts.n2{grid-template-columns:repeat(2,1fr)} .opts.n3{grid-template-columns:repeat(3,1fr)} .opts.n4{grid-template-columns:repeat(2,1fr)}
+  .opts.n4 .opt{padding:clamp(6px,1.4vh,14px) 4px}
   .opt{font-family:inherit;font-size:clamp(30px,7vw,56px);color:var(--ink);border:none;border-radius:26px;cursor:pointer;
     padding:clamp(10px,2vh,20px) 4px;background:#fff;box-shadow:0 7px 0 var(--oc,#ffe4a8);transition:transform .1s;line-height:1.1}
   .opt:nth-child(1){--oc:#ffc4d4} .opt:nth-child(2){--oc:#bfe2ff} .opt:nth-child(3){--oc:#c6ecb6}
@@ -175,6 +182,7 @@
   <canvas id="confetti"></canvas>
 
 <script src="lessons.js"></script>
+<script src="audio/en/clips.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -187,7 +195,8 @@
   const today = () => { const d=new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; };
   let P = {};
   try{ P = JSON.parse(localStorage.getItem('study-v1')||'{}'); }catch(e){}
-  ORDER.forEach(k=>{ P[k] = P[k] || {done:{}, stk:{}}; });
+  ORDER.forEach(k=>{ P[k] = P[k] || {done:{}, stk:{}};
+    if((P[k].ver||1) !== (L[k].ver||1)){ P[k] = {done:{}, stk:{}, ver:L[k].ver||1}; } });   // 내용이 바뀐 과목은 새로 시작
   P.days = P.days || [];
   const save = () => { try{ localStorage.setItem('study-v1', JSON.stringify(P)); }catch(e){} };
   const nextDay = k => { for(let d=1; d<=L[k].days.length; d++) if(!P[k].done[d]) return d; return 0; };
@@ -208,14 +217,46 @@
   let voices = [];
   const loadVoices = () => { try{ voices = speechSynthesis.getVoices(); }catch(e){} };
   if(window.speechSynthesis){ loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+  // 영어는 미리 만든 고품질 녹음(audio/en/*.mp3)을 먼저 재생하고, 없으면 기기 목소리로 읽어요
+  const clipName = t => t.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+  const clipCache = {};
+  let clipSrc = null, clipSeq = 0;
+  function audioCtx(){ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); return ac; }
+  async function playClip(text, slow){
+    const n = clipName(text); if(!window.EN_CLIPS || !EN_CLIPS.has(n)) return false;
+    const key = n + (slow?'.slow':''), seq = ++clipSeq;
+    try{
+      const ctx = audioCtx();
+      if(!clipCache[key]){
+        const r = await fetch(`audio/en/${key}.mp3`); if(!r.ok) return false;
+        clipCache[key] = await ctx.decodeAudioData(await r.arrayBuffer());
+      }
+      if(seq !== clipSeq) return true;          // 그 사이 다른 소리를 눌렀으면 이건 건너뛰어요
+      try{ clipSrc && clipSrc.stop(); }catch(e){}
+      try{ speechSynthesis.cancel(); }catch(e){}
+      const src = ctx.createBufferSource(); src.buffer = clipCache[key]; src.connect(ctx.destination); src.start(); clipSrc = src;
+      return true;
+    }catch(e){ return false; }
+  }
   function speak(text, lang='ko-KR', rate){
+    try{ clipSrc && clipSrc.stop(); }catch(e){}
+    if(lang.startsWith('en') && window.EN_CLIPS && EN_CLIPS.has(clipName(text))){
+      const slow = rate && rate < .7;
+      playClip(text, slow).then(ok => { if(!ok) ttsSpeak(text, lang, rate); });
+      return;
+    }
+    ttsSpeak(text, lang, rate);
+  }
+  function ttsSpeak(text, lang='ko-KR', rate){
     try{
       if(!window.speechSynthesis || !text) return;
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = lang; u.rate = rate || (lang.startsWith('en') ? .75 : .85); u.pitch = 1.1;
-      const pref = lang.startsWith('en') ? ['Samantha','Karen','Google US English'] : ['Yuna','Google 한국의'];
-      const v = voices.find(v=>pref.some(p=>v.name.includes(p))) || voices.find(v=>v.lang && v.lang.replace('_','-').startsWith(lang.slice(0,2)));
+      const same = voices.filter(v=>v.lang && v.lang.replace('_','-').startsWith(lang.slice(0,2)));
+      const rank = v => (/premium|프리미엄/i.test(v.name)?4:0) + (/enhanced|고품질|향상/i.test(v.name)?3:0) +
+        (lang.startsWith('en') ? (/Samantha|Ava|Zoe|Allison|Google US/.test(v.name)?1:0) : (/Yuna|Sora|Google/.test(v.name)?1:0));
+      const v = same.sort((a,b)=>rank(b)-rank(a))[0];
       if(v) u.voice = v;
       speechSynthesis.speak(u);
     }catch(e){}
@@ -285,7 +326,7 @@
     document.documentElement.style.setProperty('--c', L[k].color);
     document.documentElement.style.setProperty('--cd', L[k].dark);
     $('ltitle').textContent = `${L[k].icon} ${L[k].name} ${d}일차 · ${L[k].days[d-1].title}`;
-    speak(' ', 'ko-KR');   // 아이패드에서 소리를 쓰려면 첫 터치 때 한 번 깨워 줘야 해요
+    ttsSpeak(' ', 'ko-KR'); try{ audioCtx(); }catch(e){}   // 아이패드에서 소리를 쓰려면 첫 터치 때 한 번 깨워 줘야 해요
     show('scLesson'); run();
   }
   function progress(){ $('pfill').style.width = (si/steps.length*100)+'%'; }
@@ -305,12 +346,12 @@
     const lg = s.lang || 'ko-KR';
     const stage = $('stage');
     stage.innerHTML = `<div class="card">
-      <div class="kind">${s.listen?'👂 듣기':isMath?'🔢 문제':'🧩 고르기'}</div>
-      <div class="q ${isMath && /[+\-=]/.test(s.q)?'math':''}">${s.q}</div>
+      <div class="kind">${s.listen?'👂 듣기':s.read?'📖 읽고 고르기':isMath?'🔢 문제':'🧩 고르기'}</div>
+      <div class="q ${s.story?'story':s.read?'readw':isMath && /[+\-=]/.test(s.q)?'math':''}">${s.q}</div>
       ${s.pic?`<div class="pics">${s.pic}</div>`:''}
-      <div class="tools"><button class="btn soft" id="bSay">🔊 ${s.listen?'다시 듣기':'읽어 주기'}</button>
+      <div class="tools"><button class="btn soft" id="bSay">🔊 ${s.listen?'다시 듣기':s.read?'도움 듣기':'읽어 주기'}</button>
         ${s.hint?'<button class="btn soft" id="bHint">💡 힌트</button>':''}</div>
-      <div class="hintbox" id="hint">💡 ${s.hint||''}</div>
+      <div class="hintbox" id="hint">💡 ${s.hint||''}${s.hintPic?`<div class="pics">${s.hintPic}</div>`:''}</div>
     </div>
     <div class="opts n${s.opts.length}" id="opts"></div>
     <div class="say" id="say"></div>`;
@@ -330,11 +371,12 @@
           tried = true; b.classList.add('wrong'); sWrong(); $('say').textContent = '괜찮아, 다시 골라 볼까?';
           if(s.hint) $('hint').classList.add('show');
           if(s.listen) setTimeout(sayIt, 500);
+          if(s.hintPic) speak(s.hint.replace(/[“”"]/g,''),'ko-KR');
         }
       };
       $('opts').appendChild(b);
     });
-    setTimeout(sayIt, 350);
+    if(!s.read) setTimeout(sayIt, 350);
   }
 
   // ----- 따라 쓰기 -----

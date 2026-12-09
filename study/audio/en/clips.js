@@ -1,0 +1,2 @@
+// 미리 만든 영어 녹음 목록 (Kokoro af_heart 목소리)
+window.EN_CLIPS = new Set(["a", "apple", "b", "ball", "c", "cat", "d", "dog", "e", "egg", "f", "fish", "fox", "g", "grape", "h", "hat", "hello", "i", "i_am_happy", "i_like_apples", "ice_cream", "it_is_a_cat", "j", "k", "kite", "l", "lion", "m", "moon", "n", "nose", "o", "orange", "p", "pig", "q", "r", "rabbit", "s", "sun", "t", "thank_you", "tree", "u", "umbrella", "v", "van", "w", "water", "x", "y", "yo_yo", "z", "zebra"]);

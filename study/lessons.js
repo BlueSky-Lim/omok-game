@@ -6,35 +6,61 @@
 //   trace : 따라 쓰기          {t:'trace', ch:'Aa', say:'A'}
 //   quiz  : 보고/듣고 고르기    {t:'quiz', q:'질문', say:'읽어 줄 말', pic:'그림 HTML', opts:[...], ans:정답, hint:'힌트'}
 //   speak : 듣고 따라 말하기    {t:'speak', word:'apple', emoji:'🍎', ko:'사과'}
+//   과목의 ver 를 올리면 그 과목의 스티커 기록이 새로 시작돼요 (내용을 크게 바꿨을 때)
+//   (quiz 옵션) read:true 는 소리를 자동으로 읽어 주지 않아요(스스로 읽기), hintPic 은 힌트 때 보이는 그림
 // =============================================================
 
 (function(){
   const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
 
-  // ---------- 산수 그림 도우미 ----------
+  // ---------- 산수 도우미 ----------
   const items = (n,e,goneFrom=99) => Array.from({length:n},(_,i)=>`<span class="it${i>=goneFrom?' gone':''}">${e}</span>`).join('');
   const grp = (html,cls='') => `<div class="grp ${cls}">${html}</div>`;
-  const KNUM = ['영','하나','둘','셋','넷','다섯','여섯','일곱','여덟','아홉','열'];
-  const near = (ans,lo,hi) => {           // 정답 + 가까운 오답 2개 (3지선다)
-    const c = shuffle([ans-1,ans+1,ans-2,ans+2].filter(v=>v>=lo&&v<=hi));
-    return shuffle([ans, c[0], c[1]]);
+  const eul = n => n + ([0,1,3,6,7,8].includes(n%10) ? '을' : '를');   // 숫자 뒤 을/를
+  const near4 = ans => {                 // 정답 + 가까운 오답 3개 (4지선다)
+    const c = shuffle([1,-1,2,-2,3,-3,10,-10].map(d=>ans+d).filter(v=>v>=0&&v<=20))
+      .sort((x,y)=>Math.abs(x-ans)-Math.abs(y-ans)).slice(0,4);
+    return shuffle([ans, ...shuffle(c).slice(0,3)]);
   };
+  const EMO = ['🍎','🐥','⭐','🍓','🎈','🐟','🍪','🌷','🍩','🦋'];
+  let ei = 0; const nextE = () => EMO[(ei++)%EMO.length];
+  const addPic = (a,b,e) => grp(items(a,e),'a') + '<span class="sign">+</span>' + grp(items(b,e),'b');
+  const subPic = (a,b,e) => grp(items(a,e,a-b));
+  function addHint(a,b){
+    if(a+b>10 && a<10 && b<10){ const big=Math.max(a,b), small=Math.min(a,b), need=10-big;
+      return `${big}에 ${eul(need)} 먼저 더하면 딱 10! 남은 ${eul(small-need)} 더하면 10 + ${small-need} = ?`; }
+    if(a>=10) return `10은 그대로 두고 ${a-10} + ${b}부터 해 봐요. 그다음 10을 붙여요!`;
+    return `큰 수 ${Math.max(a,b)}에서 시작해서 ${Math.min(a,b)}만큼 손가락으로 더 세어 봐요!`;
+  }
+  function subHint(a,b){
+    if(a>10 && b>a-10) return `${a}에서 ${eul(a-10)} 먼저 빼면 10! 10에서 ${eul(b-(a-10))} 더 빼요.`;
+    if(a>10) return `10은 그대로 두고 ${a-10} - ${b}부터 해 봐요. 그다음 10을 붙여요!`;
+    return `${a}개 중에서 ${b}개를 지우면 몇 개가 남을까요? 그림에서 남은 것만 세어 봐요!`;
+  }
   const M = {
-    count:(e,n)=>({t:'quiz', q:'몇 개일까요?', say:'몇 개일까요?', pic:grp(items(n,e)), opts:near(n,1,10), ans:n,
-                   hint:'손가락으로 하나씩 짚으면서 "하나, 둘, 셋…" 세어 봐요!'}),
-    more:(e,a,b,which)=>{       // which: 'more' | 'less'
-      const A=items(a,e), B=items(b,e), ans = which==='more' ? (a>b?'왼쪽':'오른쪽') : (a<b?'왼쪽':'오른쪽');
-      return {t:'quiz', q: which==='more'?'어느 쪽이 더 많을까요?':'어느 쪽이 더 적을까요?',
-        say: which==='more'?'어느 쪽이 더 많을까요?':'어느 쪽이 더 적을까요?',
-        pic: grp(A,'a')+'<span class="sign">vs</span>'+grp(B,'b'), opts:['왼쪽','오른쪽'], ans,
-        hint:'두 쪽을 하나씩 짝지어 봐요. 짝이 없이 남는 쪽이 더 많아요!'};
+    add:(a,b)=>{ const e=nextE(); return {t:'quiz', q:`${a} + ${b} = ?`, say:`${a} 더하기 ${b}는?`, opts:near4(a+b), ans:a+b,
+      hint:addHint(a,b), hintPic:addPic(a,b,e)}; },
+    sub:(a,b)=>{ const e=nextE(); return {t:'quiz', q:`${a} - ${b} = ?`, say:`${a} 빼기 ${b}는?`, opts:near4(a-b), ans:a-b,
+      hint:subHint(a,b), hintPic:subPic(a,b,e)}; },
+    // 빈칸: 'a + □ = c' / '□ + b = c' / 'a - □ = c' / '□ - b = c'
+    blank:(expr)=>{
+      const e=nextE(), m=expr.match(/^(□|\d+) ([+-]) (□|\d+) = (\d+)$/), [_,x,op,y,c]=m, C=+c;
+      let ans, hint, pic;
+      if(op==='+'){ const k = x==='□' ? +y : +x; ans = C-k;
+        hint = `${k}에서 ${C}까지 몇 개 더 있어야 할까요? ${k} 다음부터 ${C}까지 손가락으로 세어 봐요!`;
+        pic = grp(Array.from({length:C},(_,i)=> i<k ? `<span class="it">${e}</span>` : `<span class="it empty"></span>`).join(''));
+      } else if(x!=='□'){ const a=+x; ans = a-C;
+        hint = `${a}개에서 몇 개를 지워야 ${C}개가 남을까요? 지운 개수를 세어 봐요!`; pic = subPic(a,ans,e);
+      } else { const b=+y; ans = C+b;
+        hint = `처음에 몇 개였을까요? 남은 ${C}개에 없어진 ${b}개를 다시 더해 봐요!`; pic = addPic(C,b,e); }
+      return {t:'quiz', q:expr.replace('□','<span class="box">?</span>'), say:expr.replace('□','네모').replace('+','더하기').replace('-','빼기').replace('=','는'),
+        opts:near4(ans), ans, hint, hintPic:pic};
     },
-    add:(e,a,b)=>({t:'quiz', q:`${a} + ${b} = ?`, say:`${KNUM[a]} 더하기 ${KNUM[b]}는?`,
-      pic: grp(items(a,e),'a')+'<span class="sign">+</span>'+grp(items(b,e),'b'), opts:near(a+b,1,10), ans:a+b,
-      hint:'두 묶음을 합쳐서 모두 세어 봐요!'}),
-    sub:(e,a,b)=>({t:'quiz', q:`${a} - ${b} = ?`, say:`${KNUM[a]} 빼기 ${KNUM[b]}는?`,
-      pic: grp(items(a,e,a-b)), opts:near(a-b,0,10), ans:a-b,
-      hint:'줄이 그어진 건 없어진 거예요. 남은 것만 세어 봐요!'}),
+    three:(a,op1,b,op2,c)=>{ const ab = op1==='+'?a+b:a-b, ans = op2==='+'?ab+c:ab-c;
+      return {t:'quiz', q:`${a} ${op1} ${b} ${op2} ${c} = ?`, say:`${a} ${op1==='+'?'더하기':'빼기'} ${b} ${op2==='+'?'더하기':'빼기'} ${c}는?`,
+        opts:near4(ans), ans, hint:`앞에서부터 차례로! 먼저 ${a} ${op1} ${b} = ${ab}, 그다음 ${ab} ${op2} ${c}를 해요.`}; },
+    story:(text,ans,e,expr,pic)=>({t:'quiz', q:text, story:true, say:text, opts:near4(ans), ans,
+      hint:`식으로 바꾸면 ${expr} 예요!`, hintPic:pic}),
   };
 
   // ---------- 영어 도우미 ----------
@@ -47,37 +73,41 @@
       opts:shuffle([e,...others]), ans:e, emoji:true, hint:'🔊 버튼을 눌러 한 번 더 들어 봐요!'}),
   };
 
-  // ---------- 한글 도우미 ----------
-  const JAMO = {'ㄱ':'기역','ㄴ':'니은','ㄷ':'디귿','ㄹ':'리을','ㅁ':'미음','ㅂ':'비읍','ㅅ':'시옷','ㅇ':'이응','ㅈ':'지읒',
-    'ㅊ':'치읓','ㅋ':'키읔','ㅌ':'티읕','ㅍ':'피읖','ㅎ':'히읗','ㅏ':'아','ㅑ':'야','ㅓ':'어','ㅕ':'여','ㅗ':'오','ㅛ':'요',
-    'ㅜ':'우','ㅠ':'유','ㅡ':'으','ㅣ':'이'};
+  // ---------- 한글 도우미 (읽을 줄 아는 아이용) ----------
   const KO = {
-    tr:(c)=>({t:'trace', ch:c, say:JAMO[c]||c, lang:'ko-KR'}),
-    syl:(s,others)=>({t:'quiz', q:'🔊 잘 듣고 글자를 골라요', say:s, lang:'ko-KR', listen:true,
-      opts:shuffle([s,...others]), ans:s, big:true, hint:'🔊 버튼을 눌러 한 번 더 들어 봐요!'}),
-    make:(a,b,s,others)=>({t:'quiz', q:`${a} + ${b} = ?`, say:`${JAMO[a]}에 ${JAMO[b]}를 더하면?`, lang:'ko-KR',
-      opts:shuffle([s,...others]), ans:s, big:true, hint:`${JAMO[a]} 소리와 ${JAMO[b]} 소리를 빨리 붙여서 읽어 봐요!`}),
+    tr:(w)=>({t:'trace', ch:w, say:w, lang:'ko-KR'}),
+    listen:(w,others)=>({t:'quiz', q:'🔊 잘 듣고 맞는 글자를 골라요', say:w, lang:'ko-KR', listen:true,
+      opts:shuffle([w,...others]), ans:w, big:true, hint:'🔊 다시 듣기를 누르고, 끝소리(받침)를 잘 들어 봐요!'}),
+    read:(w,e,others)=>({t:'quiz', q:w, read:true, say:w, lang:'ko-KR',
+      opts:shuffle([e,...others]), ans:e, emoji:true, hint:'소리 내어 천천히 읽어 보고 그림을 골라요!'}),
+    sent:(text,e,others)=>({t:'quiz', q:text, read:true, story:true, say:text, lang:'ko-KR',
+      opts:shuffle([e,...others]), ans:e, emoji:true, hint:'문장을 소리 내어 읽고, 누가 나오는지 찾아봐요!'}),
+    story:(text,question,ans,others,emoji)=>({t:'quiz', q:`${text}<div class="qq">❓ ${question}</div>`, read:true, story:true,
+      say:`${text} ${question}`, lang:'ko-KR', opts:shuffle([ans,...others]), ans, emoji:!!emoji, hint:'이야기를 한 번 더 천천히 읽어 봐요. 답이 이야기 속에 숨어 있어요!'}),
     word:(w,e)=>({t:'speak', word:w, emoji:e, lang:'ko-KR'}),
-    pick:(w,e,others)=>({t:'quiz', q:'🔊 잘 듣고 그림을 골라요', say:w, lang:'ko-KR', listen:true,
-      opts:shuffle([e,...others]), ans:e, emoji:true, hint:'🔊 버튼을 눌러 한 번 더 들어 봐요!'}),
   };
 
   window.LESSONS = {
-    math: { name:'산수', icon:'🔢', color:'#ffe08a', dark:'#f2b632', days:[
-      { title:'하나 둘 셋 세기', steps:[ M.count('🍎',2), M.count('🐥',3), M.count('⭐',1), M.count('🍓',4),
-          M.count('🎈',3), M.count('🐟',5), M.count('🍪',4), M.count('🌷',5) ]},
-      { title:'열까지 세기', steps:[ M.count('🍎',6), M.count('🐥',5), M.count('⭐',7), M.count('🍓',8),
-          M.count('🎈',6), M.count('🐟',9), M.count('🍪',10), M.count('🌷',7) ]},
-      { title:'어느 쪽이 많을까?', steps:[ M.more('🍎',3,1,'more'), M.more('🐥',2,4,'more'), M.more('⭐',5,2,'more'),
-          M.more('🍓',1,3,'less'), M.more('🎈',4,3,'more'), M.more('🐟',2,5,'less'), M.more('🍪',6,4,'more'), M.more('🌷',3,5,'less') ]},
-      { title:'하나 더하기', steps:[ M.add('🍎',1,1), M.add('🐥',2,1), M.add('⭐',3,1), M.add('🍓',1,2),
-          M.add('🎈',4,1), M.add('🐟',1,3), M.add('🍪',5,1), M.add('🌷',1,4) ]},
-      { title:'모으기 (더하기)', steps:[ M.add('🍎',2,2), M.add('🐥',3,2), M.add('⭐',2,3), M.add('🍓',1,3),
-          M.add('🎈',4,1), M.add('🐟',3,3), M.add('🍪',2,4), M.add('🌷',5,1) ]},
-      { title:'덜어내기 (빼기)', steps:[ M.sub('🍎',2,1), M.sub('🐥',3,1), M.sub('⭐',4,2), M.sub('🍓',3,2),
-          M.sub('🎈',5,1), M.sub('🐟',4,1), M.sub('🍪',5,3), M.sub('🌷',5,2) ]},
-      { title:'복습 놀이', steps:[ M.count('🍎',7), M.add('🐥',2,3), M.sub('⭐',4,1), M.more('🍓',3,6,'more'),
-          M.add('🎈',3,3), M.sub('🐟',5,2), M.add('🍪',4,2), M.sub('🌷',6,3) ]},
+    math: { ver:2, name:'산수', icon:'🔢', color:'#ffe08a', dark:'#f2b632', days:[
+      { title:'10까지 더하기', steps:[ M.add(2,3), M.add(4,1), M.add(3,3), M.add(5,2), M.add(1,6),
+          M.add(4,4), M.add(6,3), M.add(2,7), M.add(5,5), M.add(3,6) ]},
+      { title:'10까지 빼기', steps:[ M.sub(5,2), M.sub(7,3), M.sub(6,1), M.sub(8,4), M.sub(9,2),
+          M.sub(10,3), M.sub(7,5), M.sub(9,6), M.sub(8,8), M.sub(10,7) ]},
+      { title:'빈칸 채우기', steps:[ M.blank('3 + □ = 10'), M.blank('□ + 6 = 10'), M.blank('8 + □ = 10'), M.blank('4 + □ = 7'),
+          M.blank('□ + 2 = 9'), M.blank('6 - □ = 4'), M.blank('9 - □ = 5'), M.blank('1 + □ = 10'), M.blank('□ - 3 = 5'), M.blank('□ + 5 = 10') ]},
+      { title:'십몇 계산', steps:[ M.add(12,5), M.add(14,3), M.add(11,7), M.add(13,6), M.add(15,4),
+          M.sub(16,3), M.sub(18,5), M.sub(19,7), M.sub(17,2), M.sub(15,5) ]},
+      { title:'10을 넘는 더하기', steps:[ M.add(9,2), M.add(8,3), M.add(9,4), M.add(7,4), M.add(8,5),
+          M.add(6,6), M.add(9,6), M.add(7,6), M.add(8,7), M.add(5,8) ]},
+      { title:'10을 빌려 오는 빼기', steps:[ M.sub(11,2), M.sub(12,3), M.sub(13,4), M.sub(11,5), M.sub(14,6),
+          M.sub(12,7), M.sub(15,7), M.sub(13,8), M.sub(16,9), M.sub(14,8) ]},
+      { title:'이야기 문제 · 세 수', steps:[ M.three(2,'+',3,'+',4), M.three(5,'+',1,'+',3), M.three(9,'-',4,'-',1), M.three(4,'+',4,'+',2),
+          M.story('사탕이 8개 있어요. 친구가 5개를 더 줬어요. 사탕은 모두 몇 개일까요?',13,'🍬','8 + 5', addPic(8,5,'🍬')),
+          M.story('버스에 12명이 타고 있었는데 4명이 내렸어요. 버스에 남은 사람은 몇 명일까요?',8,'🚌','12 - 4', subPic(12,4,'🧑')),
+          M.story('닭 한 마리의 다리는 2개예요. 닭 3마리의 다리는 모두 몇 개일까요?',6,'🐔','2 + 2 + 2', grp(items(2,'🦵'))+grp(items(2,'🦵'))+grp(items(2,'🦵'))),
+          M.story('빨간 풍선이 7개, 파란 풍선이 6개 있어요. 풍선은 모두 몇 개일까요?',13,'🎈','7 + 6', addPic(7,6,'🎈')),
+          M.story('쿠키 15개 중에서 9개를 먹었어요. 남은 쿠키는 몇 개일까요?',6,'🍪','15 - 9', subPic(15,9,'🍪')),
+          M.story('연필이 10자루 있어요. 동생에게 3자루, 친구에게 2자루를 줬어요. 남은 연필은 몇 자루일까요?',5,'✏️','10 - 3 - 2', subPic(10,5,'✏️')) ]},
     ]},
 
     eng: { name:'영어', icon:'🔤', color:'#bfe2ff', dark:'#5aa9e6', days:[
@@ -112,35 +142,38 @@
           EN.pick('I am happy.','😊',['🐱','🍎']), EN.pick('It is a cat.','🐱',['🐶','👋']), EN.pick('Hello!','👋',['🙏','😊']) ]},
     ]},
 
-    kor: { name:'한글', icon:'가', color:'#ffc4d4', dark:'#f27a9b', days:[
-      { title:'ㄱ ㄴ ㄷ ㄹ', steps:[ KO.tr('ㄱ'), KO.tr('ㄴ'), KO.tr('ㄷ'), KO.tr('ㄹ'),
-          KO.syl('가',['나','다']), KO.syl('라',['다','가']),
-          KO.word('가방','🎒'), KO.word('나무','🌳'), KO.word('도토리','🌰'), KO.word('라면','🍜'),
-          KO.pick('나무','🌳',['🎒','🍜']), KO.pick('라면','🍜',['🌰','🌳']) ]},
-      { title:'ㅁ ㅂ ㅅ ㅇ', steps:[ KO.tr('ㅁ'), KO.tr('ㅂ'), KO.tr('ㅅ'), KO.tr('ㅇ'),
-          KO.syl('마',['바','사']), KO.syl('아',['마','바']),
-          KO.word('모자','🧢'), KO.word('바나나','🍌'), KO.word('사과','🍎'), KO.word('오리','🦆'),
-          KO.pick('사과','🍎',['🍌','🦆']), KO.pick('오리','🦆',['🧢','🍎']) ]},
-      { title:'ㅈ ㅊ ㅋ ㅌ', steps:[ KO.tr('ㅈ'), KO.tr('ㅊ'), KO.tr('ㅋ'), KO.tr('ㅌ'),
-          KO.syl('자',['차','카']), KO.syl('타',['카','자']),
-          KO.word('자동차','🚗'), KO.word('치즈','🧀'), KO.word('코끼리','🐘'), KO.word('토끼','🐰'),
-          KO.pick('토끼','🐰',['🐘','🚗']), KO.pick('치즈','🧀',['🐰','🍎']) ]},
-      { title:'ㅍ ㅎ 그리고 ㅏ ㅑ', steps:[ KO.tr('ㅍ'), KO.tr('ㅎ'), KO.tr('ㅏ'), KO.tr('ㅑ'),
-          KO.syl('파',['하','타']), KO.syl('야',['아','하']),
-          KO.word('포도','🍇'), KO.word('피자','🍕'), KO.word('하마','🦛'), KO.word('호랑이','🐯'),
-          KO.pick('호랑이','🐯',['🦛','🍇']), KO.pick('피자','🍕',['🍇','🐯']) ]},
-      { title:'ㅓ ㅗ ㅜ ㅣ', steps:[ KO.tr('ㅓ'), KO.tr('ㅗ'), KO.tr('ㅜ'), KO.tr('ㅣ'),
-          KO.syl('오',['우','어']), KO.syl('이',['어','오']),
-          KO.word('우유','🥛'), KO.word('오이','🥒'), KO.word('아이','👧'), KO.word('이','🦷'),
-          KO.pick('우유','🥛',['🥒','🦷']), KO.pick('오이','🥒',['🥛','👧']) ]},
-      { title:'글자 만들기', steps:[ KO.tr('가'), KO.tr('나'), KO.tr('고'), KO.tr('무'),
-          KO.make('ㄱ','ㅏ','가',['나','고']), KO.make('ㅁ','ㅜ','무',['모','누']), KO.make('ㅂ','ㅣ','비',['바','디']),
-          KO.word('기차','🚂'), KO.word('거미','🕷️'), KO.word('구두','👞'), KO.word('바지','👖'),
-          KO.pick('기차','🚂',['👖','🕷️']) ]},
-      { title:'짧은 문장 말하기', steps:[
-          KO.word('안녕하세요','👋'), KO.word('고마워요','🙏'), KO.word('사랑해요','❤️'),
-          KO.word('사과가 좋아요','🍎'), KO.word('토끼가 뛰어요','🐰'),
-          KO.pick('사랑해요','❤️',['👋','🍎']), KO.pick('토끼가 뛰어요','🐰',['🍎','🙏']), KO.pick('안녕하세요','👋',['❤️','🐰']) ]},
+    kor: { ver:2, name:'한글', icon:'가', color:'#ffc4d4', dark:'#f27a9b', days:[
+      { title:'받침 ㄱ ㄴ ㅁ ㅇ', steps:[ KO.tr('곰'), KO.tr('산'), KO.tr('강'),
+          KO.listen('곰',['공','곡']), KO.listen('산',['삼','상']),
+          KO.read('사슴','🦌',['🐻','🐰']), KO.read('수박','🍉',['🍎','🍌']), KO.read('종','🔔',['⚽','🎈']),
+          KO.word('곰이 잠을 자요.','🐻'), KO.word('공을 굴려요.','⚽') ]},
+      { title:'받침 ㄹ ㅂ ㅅ', steps:[ KO.tr('달'), KO.tr('밥'), KO.tr('옷'),
+          KO.listen('달',['답','닷']), KO.listen('밥',['박','반']),
+          KO.read('물','💧',['🔥','🌳']), KO.read('별','⭐',['🌙','☀️']), KO.read('연필','✏️',['📚','🎒']),
+          KO.word('달이 밝아요.','🌙'), KO.word('옷을 입어요.','👕') ]},
+      { title:'쌍자음 ㄲ ㄸ ㅃ ㅆ ㅉ', steps:[ KO.tr('꿀'), KO.tr('빵'), KO.tr('딸기'),
+          KO.listen('뿔',['불','풀']), KO.listen('딸',['달','탈']),
+          KO.read('딸기','🍓',['🍇','🍒']), KO.read('꽃','🌸',['🌳','🍀']), KO.read('짝꿍','🧑‍🤝‍🧑',['👶','🐶']),
+          KO.word('빵이 맛있어요.','🍞'), KO.word('꽃이 예뻐요.','🌸') ]},
+      { title:'헷갈리는 모음 ㅐ ㅔ ㅚ ㅟ', steps:[ KO.tr('새'), KO.tr('게'), KO.tr('귀'),
+          KO.listen('귀',['기','구']), KO.listen('해',['허','하']),
+          KO.read('새','🐦',['🐶','🦀']), KO.read('게','🦀',['🐦','🐶']), KO.read('개','🐶',['🦀','🐦']), KO.read('열쇠','🔑',['🔒','🚪']),
+          KO.word('개가 멍멍 짖어요.','🐶'), KO.word('새가 노래해요.','🐦') ]},
+      { title:'겹모음 ㅘ ㅝ ㅢ', steps:[ KO.tr('왕'), KO.tr('과자'), KO.tr('의자'),
+          KO.listen('과자',['가자','고자']), KO.listen('의자',['이자','으자']),
+          KO.read('사과','🍎',['🍐','🍑']), KO.read('왕관','👑',['🎩','🧢']), KO.read('병원','🏥',['🏫','🏠']),
+          KO.word('사과를 먹어요.','🍎'), KO.word('의자에 앉아요.','🪑') ]},
+      { title:'문장 읽기', steps:[ KO.tr('바다'),
+          KO.sent('고양이가 공을 가지고 놀아요.','🐱',['🐶','🐰']), KO.sent('하늘에 무지개가 떴어요.','🌈',['⛄','☂️']),
+          KO.sent('눈사람을 만들었어요.','⛄',['🌈','🏖️']), KO.sent('비가 와서 우산을 써요.','☂️',['☀️','⛄']),
+          KO.sent('생일 케이크에 초를 꽂아요.','🎂',['🍕','🍦']),
+          KO.word('하늘이 파래요.','🌤️'), KO.word('우리 같이 놀자!','🤗'), KO.word('오늘도 즐거웠어요.','😊') ]},
+      { title:'이야기 읽고 답하기', steps:[
+          KO.story('토끼가 당근 세 개를 가지고 있었어요. 친구 다람쥐에게 한 개를 주었어요.','토끼에게 남은 당근은 몇 개일까요?','두 개',['한 개','세 개']),
+          KO.story('민지는 아침에 일어나서 세수를 했어요. 그리고 맛있는 우유를 마셨어요.','민지가 마신 것은 무엇일까요?','🥛',['🧃','🍵'],true),
+          KO.story('비가 주룩주룩 내렸어요. 하준이는 노란 우산을 쓰고 학교에 갔어요.','하준이의 우산은 무슨 색일까요?','노란색',['빨간색','파란색']),
+          KO.story('강아지 콩이는 공놀이를 좋아해요. 콩이는 공을 물고 신나게 달렸어요.','콩이가 좋아하는 놀이는 무엇일까요?','⚽',['🪁','🧩'],true),
+          KO.word('토끼가 다람쥐에게 당근을 주었어요.','🥕'), KO.word('나는 책 읽기가 좋아요.','📚') ]},
     ]},
   };
 })();
