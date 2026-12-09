@@ -37,8 +37,8 @@
   .sub.check{color:#e5484d;font-size:18px;animation:shake .4s}
   @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 
-  .wrap{width:min(96vw, calc(100dvh - 440px), 860px);min-width:300px;display:flex;flex-direction:column}
-  @supports not (height:100dvh){ .wrap{width:min(96vw, calc(100vh - 440px), 860px)} }
+  .wrap{width:min(96vw, calc(100dvh - 330px), 860px);min-width:280px;display:flex;flex-direction:column}
+  @supports not (height:100dvh){ .wrap{width:min(96vw, calc(100vh - 330px), 860px)} }
 
   .pbar{display:flex;align-items:center;gap:10px;background:#fff;border-radius:20px;padding:8px 12px;
     border:4px solid transparent;box-shadow:0 4px 0 rgba(0,0,0,.06);transition:.25s;position:relative;min-height:62px}
@@ -99,7 +99,7 @@
   canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
 
   @media (max-width:440px){ h1{margin-left:40px} .pbar .nm{font-size:16px} .pbar .caps{font-size:18px} }
-  @media (min-width:700px){
+  @media (min-width:700px) and (min-height:1040px){
     h1{font-size:46px} .sub{font-size:19px;margin-bottom:16px} .sub.check{font-size:22px}
     .pbar{padding:10px 16px;min-height:76px;border-radius:24px}
     .pbar .who{width:56px;height:56px;font-size:42px} .pbar .nm{font-size:23px} .pbar .caps{font-size:30px}
@@ -430,6 +430,27 @@
   window.__chess = { tap, get S(){return S}, legal, initial, apply, anyLegal, inCheck, pseudo };
 
   sizeCell(); newGame();
+})();
+</script>
+<script>
+// 화면 높이에 맞춰 판 크기를 자동으로 줄여요 (아이패드 미니 등 높이가 짧은 화면)
+(function(){
+  let busy=false;
+  function fitBoard(){
+    if(busy) return; busy=true;
+    const wrap=document.querySelector('.board-shell'); wrap.style.width=''; wrap.style.alignSelf='';
+    requestAnimationFrame(()=>{
+      const over=document.documentElement.scrollHeight-window.innerHeight;
+      if(over>0){ const w=wrap.getBoundingClientRect().width; wrap.style.width=Math.max(240,w-over-10)+'px'; wrap.style.alignSelf='center'; }
+      window.dispatchEvent(new Event('resize'));
+      setTimeout(()=>{busy=false;},50);
+    });
+  }
+  window.addEventListener('resize',()=>{ if(!busy) fitBoard(); });
+  window.addEventListener('orientationchange',()=>setTimeout(fitBoard,300));
+  window.addEventListener('load',fitBoard);
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitBoard);
+  fitBoard();
 })();
 </script>
 </body>

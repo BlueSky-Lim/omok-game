@@ -73,6 +73,16 @@
   .card.soon .icon{background:#f5ece3;filter:grayscale(.3)}
   .chess-glyph{font-family:"Apple Symbols","Segoe UI Symbol","DejaVu Sans",serif;color:#fff;
      -webkit-text-stroke:3px #4a7a3e;paint-order:stroke fill;font-size:1.1em}
+  /* 높이가 짧은 화면 (아이패드 미니 등) */
+  @media (max-height:1060px){
+    body{padding-top:calc(env(safe-area-inset-top) + 14px);padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
+    .sun{font-size:44px} h1{font-size:clamp(30px,6vw,46px);margin:4px 0 2px} .sub{margin-bottom:16px;font-size:18px}
+    .games{gap:14px}
+    .card{padding:14px 10px 12px;border-radius:28px}
+    .icon{width:clamp(70px,12vw,96px);font-size:clamp(42px,7.5vw,60px);margin-bottom:6px}
+    .card.study .icon{width:clamp(62px,10vw,80px);font-size:clamp(36px,6vw,48px)}
+    .name{font-size:clamp(22px,4.4vw,32px)} .desc{font-size:clamp(13px,2.4vw,17px)}
+  }
 </style>
 </head>
 <body>

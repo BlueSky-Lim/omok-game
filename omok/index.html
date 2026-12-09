@@ -44,9 +44,9 @@
   .sub{color:var(--soft);font-size:15px;margin-bottom:12px}
 
   /* 세로형: 판이 화면 폭을 꽉 채우되, 위아래 영역(약 330px)을 빼고 남는 높이를 넘지 않게 */
-  .wrap{width:min(96vw, calc(100dvh - 330px), 900px);min-width:300px;
+  .wrap{width:min(96vw, calc(100dvh - 250px), 900px);min-width:280px;
         display:flex;flex-direction:column}
-  @supports not (height:100dvh){ .wrap{width:min(96vw, calc(100vh - 330px), 900px)} }
+  @supports not (height:100dvh){ .wrap{width:min(96vw, calc(100vh - 250px), 900px)} }
   /* 가로로 돌렸을 때도 잘리지 않게 */
   @media (orientation:landscape){
     .wrap{width:min(96vw, calc(100dvh - 300px), 900px)}
@@ -167,7 +167,7 @@
     .pcard{padding:8px;gap:7px}
     .vs{font-size:16px}
   }
-  @media (min-width:700px){
+  @media (min-width:700px) and (min-height:1040px){
     h1{font-size:46px}
     .sub{font-size:19px;margin-bottom:18px}
     .players{margin-bottom:22px;gap:18px}
@@ -499,6 +499,27 @@
   document.addEventListener('click',save);
 
   newGame();
+})();
+</script>
+<script>
+// 화면 높이에 맞춰 판 크기를 자동으로 줄여요 (아이패드 미니 등 높이가 짧은 화면)
+(function(){
+  let busy=false;
+  function fitBoard(){
+    if(busy) return; busy=true;
+    const wrap=document.querySelector('.board-shell'); wrap.style.width=''; wrap.style.alignSelf='';
+    requestAnimationFrame(()=>{
+      const over=document.documentElement.scrollHeight-window.innerHeight;
+      if(over>0){ const w=wrap.getBoundingClientRect().width; wrap.style.width=Math.max(240,w-over-10)+'px'; wrap.style.alignSelf='center'; }
+      window.dispatchEvent(new Event('resize'));
+      setTimeout(()=>{busy=false;},50);
+    });
+  }
+  window.addEventListener('resize',()=>{ if(!busy) fitBoard(); });
+  window.addEventListener('orientationchange',()=>setTimeout(fitBoard,300));
+  window.addEventListener('load',fitBoard);
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitBoard);
+  fitBoard();
 })();
 </script>
 </body>

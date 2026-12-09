@@ -35,8 +35,8 @@
      text-shadow:0 3px 0 #fff,0 5px 0 rgba(90,169,230,.25)}
   .sub{color:var(--soft);font-size:15px;margin-bottom:12px;text-align:center}
 
-  .wrap{width:min(96vw, calc(100dvh - 330px), 900px);min-width:300px;display:flex;flex-direction:column}
-  @supports not (height:100dvh){ .wrap{width:min(96vw, calc(100vh - 330px), 900px)} }
+  .wrap{width:min(96vw, calc(100dvh - 250px), 900px);min-width:280px;display:flex;flex-direction:column}
+  @supports not (height:100dvh){ .wrap{width:min(96vw, calc(100vh - 250px), 900px)} }
 
   .players{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin-bottom:12px}
   .pcard{background:#fff;border-radius:22px;padding:10px 12px;display:flex;align-items:center;gap:10px;
@@ -79,7 +79,7 @@
     .avatar{width:40px;height:40px;font-size:23px} .pname{font-size:16px} .pcard{padding:8px;gap:7px} .vs{font-size:16px}
     h1{margin-left:40px}
   }
-  @media (min-width:700px){
+  @media (min-width:700px) and (min-height:1040px){
     h1{font-size:46px} .sub{font-size:19px;margin-bottom:18px}
     .players{margin-bottom:22px;gap:18px}
     .avatar{width:64px;height:64px;font-size:38px} .pname{font-size:24px}
@@ -445,6 +445,27 @@
   window.__alkkagi = { get stones(){return stones}, get phase(){return phase}, get turn(){return turn}, get N(){return N}, R };
 
   resize(); newGame(); requestAnimationFrame(frame);
+})();
+</script>
+<script>
+// 화면 높이에 맞춰 판 크기를 자동으로 줄여요 (아이패드 미니 등 높이가 짧은 화면)
+(function(){
+  let busy=false;
+  function fitBoard(){
+    if(busy) return; busy=true;
+    const wrap=document.querySelector('.board-shell'); wrap.style.width=''; wrap.style.alignSelf='';
+    requestAnimationFrame(()=>{
+      const over=document.documentElement.scrollHeight-window.innerHeight;
+      if(over>0){ const w=wrap.getBoundingClientRect().width; wrap.style.width=Math.max(240,w-over-10)+'px'; wrap.style.alignSelf='center'; }
+      window.dispatchEvent(new Event('resize'));
+      setTimeout(()=>{busy=false;},50);
+    });
+  }
+  window.addEventListener('resize',()=>{ if(!busy) fitBoard(); });
+  window.addEventListener('orientationchange',()=>setTimeout(fitBoard,300));
+  window.addEventListener('load',fitBoard);
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitBoard);
+  fitBoard();
 })();
 </script>
 </body>
