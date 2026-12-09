@@ -145,6 +145,11 @@
   @keyframes spinin{from{transform:scale(0) rotate(-200deg)}}
   .result h2{font-weight:400;font-size:clamp(28px,6vw,44px);margin:10px 0 4px}
   .result p{color:var(--soft);font-size:clamp(16px,3.2vw,22px);margin:4px 0 20px;word-break:keep-all}
+  .overlay{position:fixed;inset:0;background:rgba(91,58,41,.35);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .overlay.show{display:flex}
+  .modal{background:#fff;border-radius:30px;padding:24px 22px 20px;text-align:center;width:min(92vw,400px);animation:in .4s cubic-bezier(.3,1.5,.5,1)}
+  .modal h2{margin:6px 0;font-weight:400;font-size:26px} .modal p{margin:4px 0 14px;color:var(--soft)}
+  .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
   @media (max-width:440px){ .subj .go{padding:9px 13px} }
 </style>
@@ -158,7 +163,8 @@
     <div class="sub" id="hello">하루에 조금씩, 매일매일! 오늘도 해 볼까?</div>
     <div class="subjects" id="subjects"></div>
     <div class="streak" id="streak"></div>
-    <div class="tip">동그라미를 누르면 지난 날 공부도 다시 할 수 있어요</div>
+    <div class="tip">동그라미를 누르면 어느 날 공부든 다시 할 수 있어요</div>
+    <div style="text-align:center;margin-top:14px"><button class="btn soft" id="bReset" style="font-size:16px">🔄 기록 초기화</button></div>
   </div>
 
   <!-- 수업 -->
@@ -175,6 +181,21 @@
       <h2 id="dTitle">오늘 공부 끝!</h2>
       <p id="dMsg"></p>
       <button class="btn primary" id="dHome">스티커 붙이러 가기 ▶</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="resetOv">
+    <div class="modal">
+      <div style="font-size:64px">🔄</div>
+      <h2>어떤 기록을 지울까요?</h2>
+      <p>지운 스티커는 되돌릴 수 없어요</p>
+      <div class="rgrid">
+        <button class="btn" data-r="kor">가 한글만</button>
+        <button class="btn" data-r="eng">🔤 영어만</button>
+        <button class="btn" data-r="math">🔢 산수만</button>
+        <button class="btn primary" data-r="all">전부 지우기</button>
+      </div>
+      <button class="btn soft" id="rCancel" style="margin-top:14px">취소</button>
     </div>
   </div>
 
@@ -303,12 +324,12 @@
       const label = nd ? `${nd}일차 · ${S.days[nd-1].title}` : '7일 모두 끝! 🎉 다시 해 볼까?';
       el.innerHTML = `<div class="ic">${S.icon}</div>
         <div class="mid"><div class="nm">${S.name}</div>
-          <div class="today">${fin ? '오늘 공부 끝! 내일 또 만나요 👋' : label}</div>
+          <div class="today">${fin ? (nd ? `오늘 공부 끝! 👏 더 하고 싶으면 ${nd}일차도 OK` : '7일 모두 끝! 🎉 다시 해 볼까?') : label}</div>
           <div class="dots">${S.days.map((_,i)=>{ const d=i+1, dn=P[k].done[d];
             return `<button data-d="${d}" class="${dn?'done':''}${d===nd&&!fin?' next':''}">${dn?(P[k].stk[d]||'⭐'):d}</button>`; }).join('')}</div>
         </div>
-        <button class="btn primary go">${fin ? '✔ 완료' : '시작 ▶'}</button>`;
-      el.querySelector('.go').onclick = () => { if(fin) { speak('오늘 공부는 끝났어요! 내일 또 만나요','ko-KR'); return; } begin(k, nd||1); };
+        <button class="btn primary go">${!nd ? '처음부터 ▶' : fin ? `${nd}일차 ▶` : '시작 ▶'}</button>`;
+      el.querySelector('.go').onclick = () => begin(k, nd||1);
       el.querySelectorAll('.dots button').forEach(b => b.onclick = () => begin(k, +b.dataset.d));
       box.appendChild(el);
     });
@@ -533,6 +554,15 @@
     speak(left.length ? '잘했어요! 스티커를 받았어요!' : '오늘 공부를 모두 끝냈어요! 정말 대단해요!', 'ko-KR');
   }
   $('dHome').onclick = () => { drawHome(); show('scHome'); };
+  $('bReset').onclick = () => $('resetOv').classList.add('show');
+  $('rCancel').onclick = () => $('resetOv').classList.remove('show');
+  $('resetOv').onclick = e => { if(e.target.id==='resetOv') $('resetOv').classList.remove('show'); };
+  document.querySelectorAll('#resetOv [data-r]').forEach(b => b.onclick = () => {
+    const r = b.dataset.r;
+    (r==='all' ? ORDER : [r]).forEach(k => { P[k] = {done:{}, stk:{}, ver:L[k].ver||1}; });
+    if(r==='all') P.days = [];
+    save(); $('resetOv').classList.remove('show'); drawHome(); tone(600,.1); 
+  });
   $('homeBtn').onclick = e => {
     if(!$('scHome').classList.contains('show')){ e.preventDefault(); try{speechSynthesis.cancel();}catch(_){} drawHome(); show('scHome'); }
   };
