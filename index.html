@@ -56,6 +56,15 @@
   @keyframes wiggle{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
   .name{position:relative;font-size:clamp(24px,5vw,40px)}
   .desc{position:relative;color:#8a6a55;font-size:clamp(14px,2.8vw,20px);margin-top:4px}
+  .card.study{--c:#ffd0a8;grid-column:1/-1;display:flex;align-items:center;gap:clamp(12px,3vw,24px);text-align:left;
+     padding:clamp(14px,2.6vw,24px) clamp(16px,3vw,28px)}
+  .card.study .icon{margin:0;width:clamp(76px,15vw,120px);font-size:clamp(44px,9vw,70px)}
+  .card.study .txt{position:relative;flex:1}
+  .card.study .badge{position:relative;background:#ff9f5a;color:#fff;border-radius:99px;padding:10px 18px;
+     font-size:clamp(17px,3.4vw,24px);box-shadow:0 4px 0 #e07a33;white-space:nowrap}
+  .card.study::before{inset:auto -10% 50% -10%}
+  .card .icon{width:clamp(76px,16vw,130px)}
+  .sun{font-size:clamp(44px,9vw,76px)}
   .card.omok{--c:#ffb3c7;--cd:#f27a9b}
   .card.alkka{--c:#a8d8ff;--cd:#5aa9e6}
   .card.chess{--c:#c6ecb6;--cd:#6cbf5a}
@@ -72,6 +81,14 @@
   <div class="sub">무슨 게임 할까? 하나 골라 봐!</div>
 
   <div class="games">
+    <a class="card study" href="study/index.html">
+      <div class="icon">📅</div>
+      <div class="txt">
+        <div class="name">오늘의 공부</div>
+        <div class="desc">한글 · 영어 · 산수 매일 조금씩!</div>
+      </div>
+      <div class="badge" id="studyBadge">시작 ▶</div>
+    </a>
     <a class="card omok" href="omok/index.html">
       <div class="icon">🐰</div>
       <div class="name">오목</div>
@@ -89,9 +106,16 @@
     </a>
     <a class="card math" href="math/index.html">
       <div class="icon">🧮</div>
-      <div class="name">산수 놀이</div>
+      <div class="name">산수 도전</div>
       <div class="desc">100문제 도전!</div>
     </a>
   </div>
+<script>
+  try{
+    const P=JSON.parse(localStorage.getItem('study-v1')||'{}'), d=new Date(), t=`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+    const n=['kor','eng','math'].filter(k=>P[k]&&Object.values(P[k].done||{}).includes(t)).length;
+    if(n) document.getElementById('studyBadge').textContent = n===3 ? '오늘 끝! 🏆' : `오늘 ${n}/3 ✔`;
+  }catch(e){}
+</script>
 </body>
 </html>
