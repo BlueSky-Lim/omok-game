@@ -83,14 +83,9 @@
     .card.study .icon{width:clamp(62px,10vw,80px);font-size:clamp(36px,6vw,48px)}
     .name{font-size:clamp(22px,4.4vw,32px)} .desc{font-size:clamp(13px,2.4vw,17px)}
   }
-  @media (orientation:landscape) and (max-height:900px){
-    .games{grid-template-columns:repeat(4,1fr);width:min(96vw,1100px)}
-    .sun{font-size:40px} .sub{margin-bottom:14px}
-  }
 </style>
 </head>
 <body>
-  <div class="fitbox" style="display:flex;flex-direction:column;align-items:center">
   <div class="sun">🌞</div>
   <h1>우리집 놀이터</h1>
   <div class="sub">무슨 게임 할까? 하나 골라 봐!</div>
@@ -125,38 +120,12 @@
       <div class="desc">100문제 도전!</div>
     </a>
   </div>
-  </div>
 <script>
   try{
     const P=JSON.parse(localStorage.getItem('study-v1')||'{}'), d=new Date(), t=`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
     const n=['kor','eng','math'].filter(k=>P[k]&&Object.values(P[k].done||{}).includes(t)).length;
     if(n) document.getElementById('studyBadge').textContent = n===3 ? '오늘 끝! 🏆' : `오늘 ${n}/3 ✔`;
   }catch(e){}
-</script>
-<script>
-// 화면에 다 안 들어오면 넘친 만큼 자동으로 줄여요 (가로 화면·작은 화면)
-(function(){
-  let t=null;
-  window.fitScreen = function(){
-    const el = document.querySelector('.screen.show') || document.querySelector('.fitbox');
-    if(!el) return;
-    el.style.zoom = 1;
-    requestAnimationFrame(()=>{
-      const over = document.documentElement.scrollHeight - window.innerHeight;
-      if(over > 0){
-        const h = el.getBoundingClientRect().height;
-        el.style.zoom = Math.max(0.5, (h - over - 6) / h);
-      }
-    });
-  };
-  const later = () => { clearTimeout(t); t = setTimeout(window.fitScreen, 60); };
-  window.addEventListener('resize', later);
-  window.addEventListener('orientationchange', () => setTimeout(window.fitScreen, 350));
-  if(document.fonts && document.fonts.ready) document.fonts.ready.then(later);
-  window.addEventListener('load', later);
-  // 화면 내용이 바뀌면 다시 맞춰요
-  new MutationObserver(later).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
-})();
 </script>
 </body>
 </html>

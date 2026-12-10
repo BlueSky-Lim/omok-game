@@ -152,21 +152,6 @@
   .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
   @media (max-width:440px){ .subj .go{padding:9px 13px} }
-  /* 가로 화면: 문제는 왼쪽, 보기는 오른쪽 */
-  @media (orientation:landscape) and (max-height:900px){
-    body{padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
-    .screen{width:min(96vw,1100px)}
-    #stage{display:grid;grid-template-columns:1.2fr 1fr;column-gap:22px;align-items:center;margin:auto 0;padding-bottom:0}
-    #stage > .card{grid-row:1 / span 3}
-    #stage > .opts{margin-top:0}
-    #stage > .opts.n3{grid-template-columns:1fr}
-    .lbar{margin-bottom:6px} .pbar{margin-bottom:10px}
-    .bigemo{font-size:min(22vh,150px)} .word{font-size:min(10vh,72px)} .mic{width:min(16vh,110px);font-size:min(8vh,54px);margin-top:8px}
-    .tracewrap{aspect-ratio:1.7}
-    .subjects{display:grid;grid-template-columns:repeat(3,1fr)}
-    .subj{flex-direction:column;text-align:center}
-    .subj .dots{justify-content:center;flex-wrap:wrap}
-  }
 </style>
 </head>
 <body>
@@ -504,7 +489,7 @@
     const lw = Math.max(14, fontPx*0.11);
     d.lineCap='round'; d.lineJoin='round'; d.lineWidth=lw; d.strokeStyle = L[K].dark;
     let drawing=false, last=null;
-    const pos = e => { const r=cd.getBoundingClientRect(), k=W/r.width; return {x:(e.clientX-r.left)*k, y:(e.clientY-r.top)*k}; };   // 화면이 줄어 있어도 정확하게
+    const pos = e => { const r=cd.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; };
     cd.onpointerdown = e => { if(done) return; drawing=true; last=pos(e); try{cd.setPointerCapture(e.pointerId);}catch(_){}
       d.beginPath(); d.arc(last.x,last.y,lw/2,0,7); d.fillStyle=L[K].dark; d.fill(); e.preventDefault(); };
     cd.onpointermove = e => { if(!drawing) return; const p=pos(e); d.beginPath(); d.moveTo(last.x,last.y); d.lineTo(p.x,p.y); d.stroke();
@@ -630,31 +615,6 @@
 
   window.__study = { begin, get steps(){return steps}, get si(){return si}, nextStep, P };
   drawHome();
-})();
-</script>
-<script>
-// 화면에 다 안 들어오면 넘친 만큼 자동으로 줄여요 (가로 화면·작은 화면)
-(function(){
-  let t=null;
-  window.fitScreen = function(){
-    const el = document.querySelector('.screen.show') || document.querySelector('.fitbox');
-    if(!el) return;
-    el.style.zoom = 1;
-    requestAnimationFrame(()=>{
-      const over = document.documentElement.scrollHeight - window.innerHeight;
-      if(over > 0){
-        const h = el.getBoundingClientRect().height;
-        el.style.zoom = Math.max(0.5, (h - over - 6) / h);
-      }
-    });
-  };
-  const later = () => { clearTimeout(t); t = setTimeout(window.fitScreen, 60); };
-  window.addEventListener('resize', later);
-  window.addEventListener('orientationchange', () => setTimeout(window.fitScreen, 350));
-  if(document.fonts && document.fonts.ready) document.fonts.ready.then(later);
-  window.addEventListener('load', later);
-  // 화면 내용이 바뀌면 다시 맞춰요
-  new MutationObserver(later).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
 })();
 </script>
 </body>
