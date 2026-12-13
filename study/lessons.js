@@ -17,8 +17,9 @@
   const items = (n,e,goneFrom=99) => Array.from({length:n},(_,i)=>`<span class="it${i>=goneFrom?' gone':''}">${e}</span>`).join('');
   const grp = (html,cls='') => `<div class="grp ${cls}">${html}</div>`;
   const eul = n => n + ([0,1,3,6,7,8].includes(n%10) ? '을' : '를');   // 숫자 뒤 을/를
-  const near4 = ans => {                 // 정답 + 가까운 오답 3개 (4지선다)
-    const c = shuffle([1,-1,2,-2,3,-3,10,-10].map(d=>ans+d).filter(v=>v>=0&&v<=20))
+  const near4 = (ans, step=1) => {       // 정답 + 가까운 오답 3개 (4지선다). step=10 이면 10씩 차이 나는 보기
+    const ds = step===1 ? [1,-1,2,-2,3,-3,10,-10] : [step,-step,2*step,-2*step,3*step,-3*step];
+    const c = shuffle(ds.map(d=>ans+d).filter(v=>v>=0&&(ans>20||v<=20)))
       .sort((x,y)=>Math.abs(x-ans)-Math.abs(y-ans)).slice(0,4);
     return shuffle([ans, ...shuffle(c).slice(0,3)]);
   };
@@ -86,6 +87,9 @@
       say:`${text} ${question}`, lang:'ko-KR', opts:shuffle([ans,...others]), ans, emoji:!!emoji, hint:'이야기를 한 번 더 천천히 읽어 봐요. 답이 이야기 속에 숨어 있어요!'}),
     word:(w,e)=>({t:'speak', word:w, emoji:e, lang:'ko-KR'}),
   };
+
+  // 8일차부터(lessons-more.js)도 같은 도우미를 쓸 수 있게 열어 둬요
+  window.LESSON_KIT = { shuffle, items, grp, eul, near4, nextE, addPic, subPic, M, EN, KO };
 
   window.LESSONS = {
     math: { ver:2, name:'산수', icon:'🔢', color:'#ffe08a', dark:'#f2b632', days:[

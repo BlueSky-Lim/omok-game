@@ -55,11 +55,15 @@
   .subj .nm{font-size:clamp(22px,4.6vw,34px)}
   .subj .today{color:var(--soft);font-size:clamp(14px,2.8vw,20px);margin:2px 0 6px}
   .dots{display:flex;gap:clamp(4px,1vw,8px)}
-  .dots button{font-family:inherit;width:clamp(28px,5.6vw,42px);aspect-ratio:1;border-radius:50%;border:none;cursor:pointer;
+  .dots button{font-family:inherit;width:clamp(24px,4.7vw,40px);flex:none;aspect-ratio:1;border-radius:50%;border:none;cursor:pointer;
     background:#f6efe6;color:#bba48f;font-size:clamp(12px,2.4vw,17px);display:grid;place-items:center;padding:0}
   .dots button.done{background:var(--c);font-size:clamp(16px,3.4vw,24px)}
-  .dots button.next{outline:3px dashed var(--cd);outline-offset:1px;color:var(--ink)}
+  .dots button.todo{outline:3px dashed var(--cd);outline-offset:1px;color:var(--ink)}
   .subj .go{flex:none}
+  .dots{align-items:center;flex-wrap:nowrap}
+  .dots button.wk{background:transparent;color:var(--cd);font-size:clamp(14px,2.8vw,20px);width:clamp(22px,4.4vw,32px)}
+  .dots button.wk:disabled{opacity:.2}
+  .wlabel{color:var(--soft);font-size:clamp(12px,2.3vw,16px);margin-left:4px;white-space:nowrap;vertical-align:middle}
   .subj.finished .go{background:#e9f7e3;color:#4a9a3a;box-shadow:0 4px 0 #c6ecb6}
   .streak{text-align:center;margin-top:clamp(16px,3vh,28px);font-size:clamp(17px,3.4vw,24px)}
   .streak small{display:block;color:var(--soft);font-size:clamp(13px,2.6vw,17px);margin-top:6px}
@@ -98,6 +102,15 @@
   .opt{font-family:inherit;font-size:clamp(30px,7vw,56px);color:var(--ink);border:none;border-radius:26px;cursor:pointer;
     padding:clamp(10px,2vh,20px) 4px;background:#fff;box-shadow:0 7px 0 var(--oc,#ffe4a8);transition:transform .1s;line-height:1.1}
   .opt:nth-child(1){--oc:#ffc4d4} .opt:nth-child(2){--oc:#bfe2ff} .opt:nth-child(3){--oc:#c6ecb6}
+  .opts.long{grid-template-columns:1fr} .opts.long .opt{font-size:clamp(20px,4.4vw,32px);padding:clamp(10px,1.6vh,16px) 10px}
+  .opts.mid .opt{font-size:clamp(22px,5vw,38px)}
+  .pics .grp.sm .it{font-size:clamp(18px,3.4vw,26px)} .pics .grp.sm{padding:5px 6px}
+  .hintbox svg{width:min(28vw,150px)!important}
+  .coin{display:inline-grid;place-items:center;width:clamp(40px,8vw,58px);aspect-ratio:1;border-radius:50%;font-size:clamp(12px,2.4vw,17px);
+    font-family:inherit;color:#5b4a3a;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15),0 2px 3px rgba(0,0,0,.15);margin:2px}
+  .coin.c10{background:radial-gradient(circle at 35% 30%,#ffe3b8,#d9925a);color:#6b3d1a}
+  .coin.c50,.coin.c100{background:radial-gradient(circle at 35% 30%,#ffffff,#c4c8cc)}
+  .coin.c500{background:radial-gradient(circle at 35% 30%,#ffffff,#b8bcc2);width:clamp(48px,9.6vw,68px)}
   .opt.big{font-size:clamp(48px,12vw,96px)} .opt.emo{font-size:clamp(52px,13vw,100px)}
   .opt:active{transform:translateY(5px);box-shadow:0 2px 0 var(--oc)}
   .opt.wrong{background:#eee;color:#bbb;box-shadow:0 3px 0 #ddd;animation:shake .4s;pointer-events:none;filter:grayscale(1);opacity:.6}
@@ -203,6 +216,7 @@
   <canvas id="confetti"></canvas>
 
 <script src="lessons.js"></script>
+<script src="lessons-more.js"></script>
 <script src="audio/en/clips.js"></script>
 <script>
 (() => {
@@ -347,27 +361,36 @@
   }
 
   // ---------- 홈 ----------
+  const week = {};   // 과목별로 지금 보고 있는 주
   function drawHome(){
     const box = $('subjects'); box.innerHTML='';
     ORDER.forEach(k=>{
       const S = L[k], nd = nextDay(k), fin = doneToday(k);
       const el = document.createElement('div'); el.className = 'subj'+(fin?' finished':'');
       el.style.setProperty('--c',S.color); el.style.setProperty('--cd',S.dark);
-      const label = nd ? `${nd}일차 · ${S.days[nd-1].title}` : '7일 모두 끝! 🎉 다시 해 볼까?';
+      const total = S.days.length;
+      const label = nd ? `${nd}일차 · ${S.days[nd-1].title}` : `${total}일 모두 끝! 🎉 다시 해 볼까?`;
+      // 한 주(7일)씩 보여 줘요. 처음엔 다음에 할 날이 있는 주
+      const weeks = Math.ceil(total/7);
+      if(week[k] === undefined) week[k] = Math.floor(((nd||total)-1)/7);
+      const w = Math.min(Math.max(week[k],0), weeks-1), from = w*7+1, to = Math.min(total, from+6);
       el.innerHTML = `<div class="ic">${S.icon}</div>
-        <div class="mid"><div class="nm">${S.name}</div>
-          <div class="today">${fin ? (nd ? `오늘 공부 끝! 👏 더 하고 싶으면 ${nd}일차도 OK` : '7일 모두 끝! 🎉 다시 해 볼까?') : label}</div>
-          <div class="dots">${S.days.map((_,i)=>{ const d=i+1, dn=P[k].done[d];
-            return `<button data-d="${d}" class="${dn?'done':''}${d===nd&&!fin?' next':''}">${dn?(P[k].stk[d]||'⭐'):d}</button>`; }).join('')}</div>
+        <div class="mid"><div class="nm">${S.name} <span class="wlabel">${w+1}주차 (${from}~${to}일)</span></div>
+          <div class="today">${fin ? (nd ? `오늘 공부 끝! 👏 더 하고 싶으면 ${nd}일차도 OK` : `${total}일 모두 끝! 🎉 다시 해 볼까?`) : label}</div>
+          <div class="dots"><button class="wk" data-w="-1" ${w===0?'disabled':''}>◀</button>${
+            Array.from({length:to-from+1},(_,i)=>{ const d=from+i, dn=P[k].done[d];
+              return `<button data-d="${d}" class="${dn?'done':''}${d===nd&&!fin?' todo':''}">${dn?(P[k].stk[d]||'⭐'):d}</button>`; }).join('')
+            }<button class="wk" data-w="1" ${w===weeks-1?'disabled':''}>▶</button></div>
         </div>
         <button class="btn primary go">${!nd ? '처음부터 ▶' : fin ? `${nd}일차 ▶` : '시작 ▶'}</button>`;
       el.querySelector('.go').onclick = () => begin(k, nd||1);
-      el.querySelectorAll('.dots button').forEach(b => b.onclick = () => begin(k, +b.dataset.d));
+      el.querySelectorAll('.dots button[data-d]').forEach(b => b.onclick = () => begin(k, +b.dataset.d));
+      el.querySelectorAll('.dots button.wk').forEach(b => b.onclick = () => { week[k] = w + (+b.dataset.w); drawHome(); });
       box.appendChild(el);
     });
     const allToday = ORDER.every(doneToday), n = P.days.length;
     $('hello').textContent = allToday ? '오늘 공부를 모두 끝냈어요! 최고! 🏆' : '하루에 조금씩, 매일매일! 오늘도 해 볼까?';
-    $('streak').innerHTML = n ? `🔥 지금까지 <b>${n}일</b> 공부했어요!<small>모은 스티커 ${ORDER.reduce((s,k)=>s+Object.keys(P[k].done).length,0)}개 / 21개</small>`
+    $('streak').innerHTML = n ? `🔥 지금까지 <b>${n}일</b> 공부했어요!<small>모은 스티커 ${ORDER.reduce((s,k)=>s+Object.keys(P[k].done).length,0)}개 / ${ORDER.reduce((s,k)=>s+L[k].days.length,0)}개</small>`
                               : `첫 번째 스티커를 모아 볼까요? 🌟`;
   }
 
@@ -393,6 +416,12 @@
     ({trace:runTrace, quiz:runQuiz, speak:runSpeak})[s.t](s);
   }
 
+  // 보기 글자가 길면 한 줄에 하나씩, 조금 작게
+  function optSize(s){
+    if(s.emoji) return '';
+    const longest = Math.max(...s.opts.map(o=>[...String(o)].length));
+    return longest > 6 ? ' long' : longest > 3 ? ' mid' : '';
+  }
   // ----- 고르기 -----
   function runQuiz(s){
     const isMath = K==='math';
@@ -406,7 +435,7 @@
         ${s.hint?'<button class="btn soft" id="bHint">💡 힌트</button>':''}</div>
       <div class="hintbox" id="hint">💡 ${s.hint||''}${s.hintPic?`<div class="pics">${s.hintPic}</div>`:''}</div>
     </div>
-    <div class="opts n${s.opts.length}" id="opts"></div>
+    <div class="opts n${s.opts.length}${optSize(s)}" id="opts"></div>
     <div class="say" id="say"></div>`;
     const sayIt = () => speak(s.say, lg);
     $('bSay').onclick = sayIt;
